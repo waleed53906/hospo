@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Hospital Assistant</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            color: white;
+            padding: 40px 0;
+        }
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+        .chat-section, .doctors-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .chat-messages {
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            background: #f9f9f9;
+        }
+        .message {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 10px;
+        }
+        .user-message {
+            background: #667eea;
+            color: white;
+            text-align: right;
+        }
+        .ai-message {
+            background: #e0e0e0;
+            color: #333;
+        }
+        .chat-input-area {
+            display: flex;
+            gap: 10px;
+        }
+        .chat-input-area input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .chat-input-area button {
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .doctor-card {
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .doctor-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .doctor-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+        .doctor-spec {
+            color: #667eea;
+            margin: 5px 0;
+        }
+        .doctor-rating {
+            color: #ffc107;
+        }
+        .book-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .risk-high {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .risk-medium {
+            color: #ffc107;
+            font-weight: bold;
+        }
+        .risk-low {
+            color: #28a745;
+            font-weight: bold;
+        }
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏥 AI Hospital Assistant</h1>
+            <p>Your 24/7 healthcare companion - Symptom Checker & Doctor Finder</p>
+        </div>
+        
+        <div class="main-content">
+            <div class="chat-section">
+                <h2>🤖 AI Symptom Checker</h2>
+                <div class="chat-messages" id="chatMessages">
+                    <div class="message ai-message">
+                        Hello! I'm your AI health assistant. Please describe your symptoms, and I'll help you find the right specialist.
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="userInput" placeholder="Describe your symptoms..." onkeypress="handleKeyPress(event)">
+                    <button onclick="sendMessage()">Send</button>
+                </div>
+            </div>
+            
+            <div class="doctors-section">
+                <h2>👨‍⚕️ Recommended Doctors</h2>
+                <div id="doctorsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.onload = function() {
+            loadDoctors();
+        };
+        
+        function loadDoctors() {
+            fetch('/api/doctors')
+                .then(response => response.json())
+                .then(doctors => {
+                    const doctorsList = document.getElementById('doctorsList');
+                    doctorsList.innerHTML = '';
+                    doctors.forEach(doctor => {
+                        const doctorCard = document.createElement('div');
+                        doctorCard.className = 'doctor-card';
+                        doctorCard.innerHTML = `
+                            <div class="doctor-name">${doctor.name} ${doctor.init}</div>
+                            <div class="doctor-spec">${doctor.spec}</div>
+                            <div class="doctor-rating">⭐ ${doctor.rating} (${doctor.reviews} reviews)</div>
+                            <div>📍 ${doctor.dist} • ${doctor.avail}</div>
+                            <div style="font-size: 12px; color: #666;">${doctor.degree}</div>
+                            <button class="book-btn" onclick="bookAppointment(${doctor.id}, '${doctor.name}')">Book Appointment</button>
+                        `;
+                        doctorsList.appendChild(doctorCard);
+                    });
+                });
+        }
+        
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const message = input.value.trim();
+            if (!message) return;
+            
+            addMessage(message, 'user');
+            input.value = '';
+            
+            fetch('/api/chat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({message: message})
+            })
+            .then(response => response.json())
+            .then(data => {
+                let riskClass = '';
+                if (data.risk === 'high') riskClass = 'risk-high';
+                else if (data.risk === 'medium') riskClass = 'risk-medium';
+                else riskClass = 'risk-low';
+                
+                const aiResponse = `${data.response}<br><br><span class="${riskClass}">Risk Level: ${data.risk.toUpperCase()}</span><br>Recommended: ${data.specIcon} ${data.spec}`;
+                addMessage(aiResponse, 'ai');
+            });
+        }
+        
+        function addMessage(text, sender) {
+            const messagesDiv = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}-message`;
+            messageDiv.innerHTML = text;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+        
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+        
+        function bookAppointment(doctorId, doctorName) {
+            const date = prompt('Enter appointment date (YYYY-MM-DD):');
+            const time = prompt('Enter appointment time (e.g., 10:00 AM):');
+            const patientName = prompt('Enter your name:');
+            
+            if (date && time && patientName) {
+                fetch('/api/appointments', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        doctor_id: doctorId,
+                        date: date,
+                        time: time,
+                        patient_name: patientName
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(`Appointment booked with ${doctorName} on ${date} at ${time}`);
+                    } else {
+                        alert('Booking failed. Please try again.');
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

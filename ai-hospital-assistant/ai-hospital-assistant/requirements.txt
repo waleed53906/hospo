@@ -1,0 +1,4 @@
+"flask==3.0.0" | Out-File -FilePath requirements.txt -Encoding utf8
+"flask-cors==4.0.0" | Out-File -FilePath requirements.txt -Encoding utf8 -Append
+"python-dotenv==1.0.0" | Out-File -FilePath requirements.txt -Encoding utf8 -Append
+"gunicorn==21.2.0" | Out-File -FilePath requirements.txt -Encoding utf8 -Append
